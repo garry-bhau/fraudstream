@@ -533,7 +533,8 @@ api = [
     { name = "google-cloud-pubsub" },
     { name = "numpy" },
     { name = "uvicorn" },
-    { name = "xgboost-cpu" },
+    { name = "xgboost", marker = "sys_platform == 'darwin'" },
+    { name = "xgboost-cpu", marker = "sys_platform != 'darwin'" },
 ]
 generator = [
     { name = "google-cloud-pubsub" },
@@ -552,7 +553,8 @@ training = [
     { name = "pandas" },
     { name = "pyarrow" },
     { name = "scikit-learn" },
-    { name = "xgboost-cpu" },
+    { name = "xgboost", marker = "sys_platform == 'darwin'" },
+    { name = "xgboost-cpu", marker = "sys_platform != 'darwin'" },
 ]
 
 [package.dev-dependencies]
@@ -587,8 +589,10 @@ requires-dist = [
     { name = "pydantic", specifier = "==2.14.4" },
     { name = "scikit-learn", marker = "extra == 'training'", specifier = "==1.10.0" },
     { name = "uvicorn", marker = "extra == 'api'", specifier = "==0.58.0" },
-    { name = "xgboost-cpu", marker = "extra == 'api'", specifier = "==3.5.0" },
-    { name = "xgboost-cpu", marker = "extra == 'training'", specifier = "==3.5.0" },
+    { name = "xgboost", marker = "sys_platform == 'darwin' and extra == 'api'", specifier = "==3.5.0" },
+    { name = "xgboost", marker = "sys_platform == 'darwin' and extra == 'training'", specifier = "==3.5.0" },
+    { name = "xgboost-cpu", marker = "sys_platform != 'darwin' and extra == 'api'", specifier = "==3.5.0" },
+    { name = "xgboost-cpu", marker = "sys_platform != 'darwin' and extra == 'training'", specifier = "==3.5.0" },
 ]
 provides-extras = ["api", "pipeline", "training", "generator"]
 
@@ -2352,6 +2356,20 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/29/3a/a05bc57eadcd7e8e072d917888128e6d22e1203984afb21a8da3198982fe/websockets-17.4-pp312-pypy312_pp80-manylinux2014_aarch64.manylinux_2_17_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:868744c68e9342768888c7326604da2228c19bb6946aa46b5f9e1ac32ea8d40b", size = 218356, upload-time = "2026-10-30T15:10:31.432Z" },
     { url = "https://files.pythonhosted.org/packages/b2/49/eed86bfb8863093a82cbaa52c9159be1ce2374d5ace6fe1f8e8031567e7d/websockets-17.4-pp312-pypy312_pp80-win_amd64.whl", hash = "sha256:829bcaa90be8737c132d9515d6a466e8528e3b3d050d3f3466f36ea94d3beb48", size = 306838, upload-time = "2026-10-30T15:10:32.954Z" },
     { url = "https://files.pythonhosted.org/packages/eb/27/9db924cb0dbf22eade78d98fbae77790f9bf6bc729e6ab29aef9d68e4156/websockets-17.4-py3-none-any.whl", hash = "sha256:c6bd2c9781915592b209160d0f017d4c7c82ad53075e6b0c24d2a89299e7f9e9", size = 212900, upload-time = "2026-10-30T15:10:34.482Z" },
+]
+
+[[package]]
+name = "xgboost"
+version = "3.5.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "numpy" },
+    { name = "scipy" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/ee/a7/31e483896066edb329d87df74b8e6319dce74d6fd9fc7455079fa0337d2e/xgboost-3.5.0.tar.gz", hash = "sha256:fe9fc8385e1857db2aa06c80f5f572295cabed4bf4f8d3ed2bb7b04cc3731926", size = 1238588, upload-time = "2026-12-21T14:24:29.773Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/59/c2/44f8e5bbe9cda95ff18526fece6563f215d7bc843b757fa3f2fb77ba4b2b/xgboost-3.5.0-py3-none-macosx_10_15_x86_64.whl", hash = "sha256:b5140d060cfcf4a4bddbc26675f561473c7763eb6cd7c57bb1bc27549804e750", size = 3012988, upload-time = "2026-12-21T14:23:46.086Z" },
+    { url = "https://files.pythonhosted.org/packages/d2/19/c2f9109e22012de683e5f037a5f0d334318726a012bc12445241a7165c4c/xgboost-3.5.0-py3-none-macosx_12_0_arm64.whl", hash = "sha256:fa76c40f60e556581e9494dd7a4d87532a88493adee7699176d8991bd3b4c977", size = 2648116, upload-time = "2026-12-21T14:23:48.718Z" },
 ]
 
 [[package]]

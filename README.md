@@ -12,7 +12,11 @@ deployed to Google Cloud yet. The warehouse, Terraform and drift checks belong t
 
 ## Run it
 
-You need [uv](https://docs.astral.sh/uv/) and Docker. No cloud account is needed.
+You need [uv](https://docs.astral.sh/uv/), Docker and `make`. No cloud account is needed.
+
+- **Windows:** use WSL 2 (Ubuntu), with Docker Desktop's WSL integration turned on.
+- **Mac:** run `brew install libomp` first, which XGBoost needs. Apple silicon is recommended,
+  because some libraries have no ready-made build for Intel Macs.
 
 ```bash
 make setup    # install the pinned dependencies
