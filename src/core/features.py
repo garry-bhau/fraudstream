@@ -71,6 +71,7 @@ class ApplyResult(StrEnum):
     DUPLICATE = "duplicate"
     LATE = "late"
     EXPIRED = "expired"
+    UNREADABLE = "unreadable_state"
 
 
 @dataclass(slots=True)
