@@ -89,7 +89,8 @@ Tests prove that:
 
 The model scores are on **synthetic data** and reflect planted fraud patterns. They say nothing
 about real fraud. A local demo run is in [docs/results/demo_report.md](docs/results/demo_report.md);
-its timings describe one computer, not the cloud targets above.
+its timings describe one computer, not the cloud targets above. That run used the in-repo
+stand-ins for Firestore and Pub/Sub. CI repeats it with Google's emulators.
 
 ## Known limitations
 

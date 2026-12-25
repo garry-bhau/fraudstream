@@ -1,6 +1,6 @@
 # Demo run
 
-Synthetic payments on local emulators. The timings describe this computer, not the cloud.
+Synthetic payments, using the in-repo stand-ins for Firestore and Pub/Sub. The timings describe this computer, not the cloud.
 
 | Check | Result | Detail |
 |---|---|---|

@@ -51,3 +51,10 @@ treating payments as independent would overstate certainty.
 Checked against the official package indexes and docs on 25 December 2026. Python is 3.12, which
 Beam 2.79 supports. Direct dependencies are pinned in `pyproject.toml` and everything else in
 `uv.lock`. The emulator image is `google-cloud-cli:594.0.0-emulators`.
+
+## Not yet verified
+
+The Docker images and Compose file were built and run on a stand-in base image, because the
+build machine could not download from Docker Hub or gcr.io. The first `make test-emulators` and
+`make demo` on a normal computer, or the first CI run, will be the first time this code meets
+Google's own emulators.
