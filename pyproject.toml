@@ -10,9 +10,9 @@ requires-python = "==3.12.*"
 dependencies = ["pydantic==2.14.4"]
 
 [project.optional-dependencies]
-api = ["fastapi==0.168.4", "uvicorn==0.58.0", "numpy==2.5.5", "google-cloud-firestore==2.34.3", "google-cloud-pubsub==2.44.1", "xgboost-cpu==3.5.0"]
+api = ["fastapi==0.168.4", "uvicorn==0.58.0", "numpy==2.5.5", "google-cloud-firestore==2.34.3", "google-cloud-pubsub==2.44.1", "xgboost-cpu==3.5.0 ; sys_platform != 'darwin'", "xgboost==3.5.0 ; sys_platform == 'darwin'"]
 pipeline = ["apache-beam[gcp]==2.79.0", "google-cloud-firestore==2.34.3", "google-cloud-pubsub==2.44.1"]
-training = ["numpy==2.5.5", "pandas==3.1.2", "pyarrow==26.0.1", "scikit-learn==1.10.0", "xgboost-cpu==3.5.0"]
+training = ["numpy==2.5.5", "pandas==3.1.2", "pyarrow==26.0.1", "scikit-learn==1.10.0", "xgboost-cpu==3.5.0 ; sys_platform != 'darwin'", "xgboost==3.5.0 ; sys_platform == 'darwin'"]
 generator = ["numpy==2.5.5", "pandas==3.1.2", "pyarrow==26.0.1", "httpx==0.29.0", "google-cloud-pubsub==2.44.1"]
 
 [dependency-groups]

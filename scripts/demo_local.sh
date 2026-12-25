@@ -27,11 +27,16 @@ $PY -m generator.demo --url "http://localhost:$API_PORT" --project "$GOOGLE_CLOU
 demo=$!
 
 # Stop at once if a service dies, instead of waiting for results that will never come.
-wait -n -p finished "$demo" "${pids[@]}" && status=0 || status=$?
-if [[ $finished != "$demo" ]]; then
-  echo "A service stopped early. Last lines of each log:" >&2
-  tail -n 15 run/*.log >&2
-  kill "$demo" 2>/dev/null || true
-  exit 1
-fi
-exit "$status"
+# (`wait -n` would be shorter, but the Bash that comes with macOS doesn't have it.)
+while kill -0 "$demo" 2>/dev/null; do
+  for pid in "${pids[@]}"; do
+    if ! kill -0 "$pid" 2>/dev/null; then
+      echo "A service stopped early. Last lines of each log:" >&2
+      tail -n 15 run/*.log >&2
+      kill "$demo" 2>/dev/null || true
+      exit 1
+    fi
+  done
+  sleep 1
+done
+wait "$demo"
