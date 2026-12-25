@@ -71,13 +71,13 @@ class Batch:
     scenario: npt.NDArray[np.str_]
 
 
-def _channel(rng: np.random.Generator, world: World, merchant: IntArray) -> IntArray:
+def channels_for(rng: np.random.Generator, world: World, merchant: IntArray) -> IntArray:
     category = world.merchant_category[merchant]
     online = rng.random(len(merchant)) < ONLINE_SHARE[category]
     return np.where(category == CASH, ATM, np.where(online, ONLINE, IN_STORE)).astype(np.int64)
 
 
-def _amount(
+def amounts_for(
     rng: np.random.Generator, world: World, card: IntArray, merchant: IntArray
 ) -> FloatArray:
     noise = np.exp(rng.normal(0, 1, len(card)) * world.spend_spread[card])
@@ -121,8 +121,8 @@ def _legitimate(rng: np.random.Generator, world: World, cfg: HistoryConfig, n: i
     card = rng.choice(n_cards, len(sizes), p=world.activity)[episode]
     merchant = rng.choice(world.domestic, len(card))
     batches.append(
-        Batch(card, merchant, ms, _amount(rng, world, card, merchant),
-              _channel(rng, world, merchant), _label("shopping_trip", len(card)))
+        Batch(card, merchant, ms, amounts_for(rng, world, card, merchant),
+              channels_for(rng, world, merchant), _label("shopping_trip", len(card)))
     )  # fmt: skip
 
     # Runs of small online top-ups, such as games or transit.
@@ -156,12 +156,12 @@ def _legitimate(rng: np.random.Generator, world: World, cfg: HistoryConfig, n: i
         merchant[here] = rng.choice(world.abroad[code], int(here.sum()))
     scenario[abroad], scenario[one_off] = "travel", "foreign_website"
 
-    amount = _amount(rng, world, card, merchant)
+    amount = amounts_for(rng, world, card, merchant)
     # Genuine big purchases.
     big = rng.random(rest) < 0.004
     amount[big] *= rng.uniform(4, 15, int(big.sum()))
     scenario[big] = "large_purchase"
-    channel = _channel(rng, world, merchant)
+    channel = channels_for(rng, world, merchant)
     channel[one_off] = ONLINE
     batches.append(Batch(card, merchant, ms, amount, channel, scenario))
     return batches
@@ -196,17 +196,17 @@ def _fraud(rng: np.random.Generator, world: World, cfg: HistoryConfig, n: int) -
             amount = rng.uniform(1, 150, m)
         elif name == "high_amount":
             merchant = rng.choice(world.domestic, m)
-            amount = _amount(rng, world, card, merchant) * rng.uniform(4, 20, m)
-            channel = _channel(rng, world, merchant)
+            amount = amounts_for(rng, world, card, merchant) * rng.uniform(4, 20, m)
+            channel = channels_for(rng, world, merchant)
         elif name == "unusual_country":
             code = rng.integers(0, len(FOREIGN), len(sizes))[episode]
             merchant = np.array([rng.choice(world.abroad[FOREIGN[c]]) for c in code])
-            amount = _amount(rng, world, card, merchant) * rng.uniform(1, 5, m)
-            channel = _channel(rng, world, merchant)
+            amount = amounts_for(rng, world, card, merchant) * rng.uniform(1, 5, m)
+            channel = channels_for(rng, world, merchant)
         else:
             merchant = rng.choice(world.domestic, m)
-            amount = _amount(rng, world, card, merchant) * rng.uniform(0.8, 3, m)
-            channel = _channel(rng, world, merchant)
+            amount = amounts_for(rng, world, card, merchant) * rng.uniform(0.8, 3, m)
+            channel = channels_for(rng, world, merchant)
         batches.append(Batch(card, merchant, ms, amount, channel, _label(name, m)))
     return batches
 
