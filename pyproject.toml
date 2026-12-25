@@ -49,6 +49,7 @@ ignore = ["S311", "S101"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S"]
+"src/pipeline/transforms.py" = ["B008"]  # how Beam declares state and timers
 
 [tool.mypy]
 mypy_path = "src"
