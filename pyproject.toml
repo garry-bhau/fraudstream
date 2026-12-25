@@ -1,0 +1,69 @@
+[build-system]
+requires = ["hatchling==1.33.0"]
+build-backend = "hatchling.build"
+
+[project]
+name = "fraudstream"
+version = "0.1.0"
+description = "Real-time payment fraud detection on synthetic data"
+requires-python = "==3.12.*"
+dependencies = ["pydantic==2.14.4"]
+
+[project.optional-dependencies]
+api = ["fastapi==0.168.4", "uvicorn==0.58.0", "numpy==2.5.5", "google-cloud-firestore==2.34.3", "google-cloud-pubsub==2.44.1", "xgboost-cpu==3.5.0"]
+pipeline = ["apache-beam[gcp]==2.79.0", "google-cloud-firestore==2.34.3", "google-cloud-pubsub==2.44.1"]
+training = ["numpy==2.5.5", "pandas==3.1.2", "pyarrow==26.0.1", "scikit-learn==1.10.0", "xgboost-cpu==3.5.0"]
+generator = ["numpy==2.5.5", "pandas==3.1.2", "pyarrow==26.0.1", "httpx==0.29.0", "google-cloud-pubsub==2.44.1"]
+
+[dependency-groups]
+dev = ["pytest==9.2.0", "pytest-cov==7.1.0", "pytest-asyncio==1.5.0", "hypothesis==6.179.0", "ruff==0.17.8", "mypy==2.5.0", "httpx==0.29.0", "pandas-stubs==3.1.2.261202"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/core", "src/generator", "src/api", "src/pipeline", "src/training"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q --strict-markers"
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+markers = [
+  "integration: speaks gRPC to the Firestore and Pub/Sub emulators (or the in-repo fakes)",
+]
+
+[tool.coverage.run]
+source = ["core", "generator", "api", "pipeline", "training"]
+branch = true
+
+[tool.coverage.report]
+show_missing = true
+exclude_also = ["if __name__ == .__main__.:", "if TYPE_CHECKING:"]
+
+[tool.ruff]
+line-length = 100
+src = ["src", "tests"]
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM", "RUF", "PT", "S"]
+ignore = ["S311", "S101"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S"]
+
+[tool.mypy]
+mypy_path = "src"
+explicit_package_bases = true
+strict = true
+files = ["src"]
+plugins = ["pydantic.mypy"]
+
+[[tool.mypy.overrides]]
+module = ["apache_beam.*", "sklearn.*", "xgboost.*", "pyarrow.*", "google.cloud.*", "google.api_core.*", "grpc.*"]
+ignore_missing_imports = true
+follow_imports = "skip"
+
+[[tool.mypy.overrides]]
+# Beam and the Google clients expose untyped base classes and decorators.
+module = ["pipeline.*", "training.*"]
+disallow_subclassing_any = false
+disallow_untyped_decorators = false
