@@ -1,0 +1,57 @@
+# The whole system on one computer. Use `make demo`, which also trains the model if needed.
+name: fraudstream
+
+x-cloud-env: &cloud-env
+  GOOGLE_CLOUD_PROJECT: fraudstream-local
+  FIRESTORE_EMULATOR_HOST: firestore:8080
+  PUBSUB_EMULATOR_HOST: pubsub:8085
+
+x-worker: &worker
+  image: fraudstream-worker
+  build: { context: ., target: worker }
+  environment:
+    <<: *cloud-env
+    HOME: /tmp
+  # Files written to ./run belong to you, not to root.
+  user: "${DEMO_UID:-1000}:${DEMO_GID:-1000}"
+
+services:
+  firestore:
+    image: gcr.io/google.com/cloudsdktool/google-cloud-cli:594.0.0-emulators
+    command: gcloud beta emulators firestore start --host-port=0.0.0.0:8080
+    ports: ["127.0.0.1:8080:8080"]
+
+  pubsub:
+    image: gcr.io/google.com/cloudsdktool/google-cloud-cli:594.0.0-emulators
+    command: gcloud beta emulators pubsub start --host-port=0.0.0.0:8085 --project=fraudstream-local
+    ports: ["127.0.0.1:8085:8085"]
+
+  setup:
+    <<: *worker
+    command: python -m pipeline.local_setup --project fraudstream-local --states /data/card_states.parquet
+    volumes: ["./data/features:/data:ro"]
+    depends_on: [firestore, pubsub]
+
+  api:
+    image: fraudstream-api
+    build: { context: ., target: api }
+    environment: *cloud-env
+    ports: ["127.0.0.1:8000:8000"]
+    depends_on:
+      setup: { condition: service_completed_successfully }
+
+  pipeline:
+    <<: *worker
+    command: python -m pipeline.main --project fraudstream-local --out /run-data/warehouse
+    volumes: ["./run:/run-data"]
+    restart: on-failure
+    depends_on:
+      setup: { condition: service_completed_successfully }
+
+  demo:
+    <<: *worker
+    profiles: [demo]
+    command: >-
+      python -m generator.demo --url http://api:8000 --project fraudstream-local
+      --warehouse /run-data/warehouse --out /run-data
+    volumes: ["./run:/run-data"]
