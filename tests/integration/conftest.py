@@ -27,6 +27,15 @@ def emulators():
 
 
 @pytest.fixture
+def busy_firestore(monkeypatch):
+    """A private stand-in. Set `busy` to refuse writes, which a real emulator can't do on demand."""
+    fake = FakeFirestore()
+    monkeypatch.setenv("FIRESTORE_EMULATOR_HOST", f"localhost:{fake.port}")
+    yield fake
+    fake.server.stop(None)
+
+
+@pytest.fixture
 def unique():
     """A suffix that keeps tests apart on a shared emulator."""
     return uuid.uuid4().hex[:12]

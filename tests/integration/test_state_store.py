@@ -4,9 +4,11 @@ from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
-from conftest import feature_input
+from conftest import T0, feature_input, payment_dict
 from core.features import ApplyResult, CardState
-from pipeline.state_store import make_writer
+from core.schemas import Decision, ScoredEvent
+from pipeline.state_store import CardBusy, make_writer
+from pipeline.transforms import UpdateCardState
 
 from .conftest import PROJECT
 
@@ -35,6 +37,25 @@ def test_simultaneous_updates_to_one_card_are_all_kept(writer, unique):
         results = list(pool.map(lambda n: writer.apply(card, feature_input(n % 12)), range(24)))
     assert results.count(ApplyResult.APPLIED) == 12
     assert writer.load(card).total_count == 12
+
+
+def test_a_busy_card_is_retried_and_never_mistaken_for_a_corrupt_one(busy_firestore):
+    """Calling it corrupt would store the payment's row but never count the payment."""
+    event = ScoredEvent(
+        **payment_dict(1), fraud_score=0.1, decision=Decision.APPROVE, model_version="m1",
+        scored_at=T0,
+    )  # fmt: skip
+    step = UpdateCardState(lambda: make_writer(PROJECT))
+    step.setup()
+
+    busy_firestore.busy = True
+    with pytest.raises(CardBusy):  # fails the bundle, so Beam runs it again
+        list(step.process(event.model_dump_json()))
+
+    busy_firestore.busy = False
+    (row,) = step.process(event.model_dump_json())
+    assert row["state_result"] == "applied"
+    assert make_writer(PROJECT).load(event.card_id).total_count == 1
 
 
 def test_seed_loads_history(writer, unique):

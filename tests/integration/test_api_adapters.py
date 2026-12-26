@@ -57,6 +57,21 @@ async def test_first_saved_decision_wins(store, decision):
     assert len({tuple(r.reasons) for r in results}) == 1
 
 
+async def test_a_blocked_save_returns_the_decision_that_won(busy_firestore, decision):
+    store = make_firestore_store(PROJECT, timeout_s=5, attempts=2)
+    await store.save(decision)
+    busy_firestore.busy = True
+    rival = dataclasses.replace(decision, reasons=["rival"])
+    assert await store.save(rival) == decision
+
+
+async def test_a_blocked_save_with_no_winner_is_reported(busy_firestore, decision):
+    store = make_firestore_store(PROJECT, timeout_s=5, attempts=2)
+    busy_firestore.busy = True
+    with pytest.raises(StoreUnavailable, match="Aborted"):
+        await store.save(decision)
+
+
 async def test_corrupt_state_is_reported_not_ignored(store, unique):
     await store._client.collection(CARDS).document(f"card_{unique}").set({"state": b"{}"})
     with pytest.raises(StoreUnavailable, match="unreadable"):

@@ -8,7 +8,13 @@ from dataclasses import dataclass
 from datetime import timedelta
 from typing import Any, Protocol
 
-from google.api_core.exceptions import AlreadyExists, GoogleAPICallError, RetryError
+from google.api_core.exceptions import (
+    Aborted,
+    AlreadyExists,
+    DeadlineExceeded,
+    GoogleAPICallError,
+    RetryError,
+)
 from google.cloud import firestore
 
 from core.features import CardState
@@ -84,12 +90,22 @@ class FirestoreStore:
         async def read() -> Any:
             return await ref.get(retry=None, timeout=self._timeout_s)
 
-        try:
-            await self._with_retries(create)
-        except AlreadyExists:
-            # Another request for this payment won, or our first attempt did succeed.
-            return _decode((await self._with_retries(read)).to_dict())
-        return decision
+        failure: Exception | None = None
+        for _ in range(self._attempts):
+            try:
+                async with asyncio.timeout(self._timeout_s):
+                    await create()
+                return decision
+            except (AlreadyExists, Aborted, DeadlineExceeded, TimeoutError) as error:
+                # Another request for this payment won or is blocking us, or our own write did
+                # succeed. Use the saved decision if there is one.
+                failure = error
+                saved = await self._with_retries(read)
+                if saved.exists:
+                    return _decode(saved.to_dict())
+            except (GoogleAPICallError, RetryError) as error:
+                failure = error
+        raise StoreUnavailable(f"{type(failure).__name__}: {failure}") from failure
 
     async def check(self) -> None:
         async def read() -> None:
@@ -107,8 +123,6 @@ class FirestoreStore:
                 # The gRPC timeout does not cover connecting, so bound the whole call.
                 async with asyncio.timeout(self._timeout_s):
                     return await call()
-            except AlreadyExists:
-                raise
             except (GoogleAPICallError, RetryError, TimeoutError) as error:
                 if attempt == self._attempts:
                     raise StoreUnavailable(f"{type(error).__name__}: {error}") from error
