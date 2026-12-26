@@ -43,13 +43,13 @@ def _serve(port: int, services: dict[str, dict[str, Any]]) -> tuple[grpc.Server,
 
 
 class FakeFirestore:
-    """Documents with create preconditions and optimistic transactions."""
+    """Documents with preconditions on existence and on the time of the last update."""
 
     def __init__(self, port: int = 0) -> None:
         self._lock = threading.Lock()
         self._docs: dict[str, tuple[Any, datetime, datetime]] = {}
-        self._reads: dict[bytes, dict[str, datetime | None]] = {}
-        self._ids = itertools.count(1)
+        # Set to refuse every write, as Google's emulator does when a document stays locked.
+        self.busy = False
         self._now = datetime.now(UTC)
         self.server, self.port = _serve(
             port,
@@ -60,11 +60,7 @@ class FakeFirestore:
                         request_deserializer=fs.BatchGetDocumentsRequest.deserialize,
                         response_serializer=fs.BatchGetDocumentsResponse.serialize,
                     ),
-                    "BeginTransaction": _unary(
-                        self._begin, fs.BeginTransactionRequest, fs.BeginTransactionResponse
-                    ),
                     "Commit": _unary(self._commit, fs.CommitRequest, fs.CommitResponse),
-                    "Rollback": _unary(self._rollback, fs.RollbackRequest, None),
                 }
             },
         )
@@ -79,8 +75,6 @@ class FakeFirestore:
             responses = []
             for name in request.documents:
                 doc = self._docs.get(name)
-                if request.transaction:
-                    self._reads[request.transaction][name] = doc and doc[2]
                 if doc is None:
                     responses.append(fs.BatchGetDocumentsResponse(missing=name, read_time=now))
                 else:
@@ -90,34 +84,30 @@ class FakeFirestore:
                     responses.append(fs.BatchGetDocumentsResponse(found=found, read_time=now))
         yield from responses
 
-    def _begin(self, request, context):
-        with self._lock:
-            transaction = f"txn-{next(self._ids)}".encode()
-            self._reads[transaction] = {}
-            return fs.BeginTransactionResponse(transaction=transaction)
-
-    def _rollback(self, request, context):
-        with self._lock:
-            self._reads.pop(request.transaction, None)
-            return empty_pb2.Empty()
-
     def _commit(self, request, context):
         with self._lock:
-            for name, seen in self._reads.pop(request.transaction, {}).items():
-                current = self._docs.get(name)
-                if (current and current[2]) != seen:
-                    context.abort(grpc.StatusCode.ABORTED, "document changed; retry")
+            if self.busy:
+                context.abort(grpc.StatusCode.ABORTED, "Transaction lock timeout.")
+            if request.transaction:
+                context.abort(grpc.StatusCode.UNIMPLEMENTED, "no transactions")
             for write in request.writes:
-                if "update" not in write or write.update_mask.field_paths:
-                    context.abort(grpc.StatusCode.UNIMPLEMENTED, "only whole-document writes")
+                if "update" not in write:
+                    context.abort(grpc.StatusCode.UNIMPLEMENTED, "only document writes")
                 exists = write.update.name in self._docs
-                if "exists" in write.current_document and write.current_document.exists != exists:
+                required = write.current_document
+                if "exists" in required and required.exists != exists:
                     code = "ALREADY_EXISTS" if exists else "NOT_FOUND"
                     context.abort(getattr(grpc.StatusCode, code), write.update.name)
+                if "update_time" in required:
+                    if not exists:
+                        context.abort(grpc.StatusCode.NOT_FOUND, write.update.name)
+                    if self._docs[write.update.name][2] != required.update_time:
+                        context.abort(grpc.StatusCode.FAILED_PRECONDITION, "document changed")
             now = self._tick()
             for write in request.writes:
-                created = self._docs.get(write.update.name, (None, now))[1]
-                self._docs[write.update.name] = (dict(write.update.fields), created, now)
+                fields, created, _ = self._docs.get(write.update.name, ({}, now, now))
+                kept = fields if write.update_mask.field_paths else {}  # a mask means "merge"
+                self._docs[write.update.name] = (kept | dict(write.update.fields), created, now)
             results = [fs.WriteResult(update_time=now) for _ in request.writes]
             return fs.CommitResponse(write_results=results, commit_time=now)
 
