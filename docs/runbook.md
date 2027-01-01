@@ -1,6 +1,6 @@
 # Runbook
 
-Local system only. Cloud steps will be added in Phase 6.
+For the local system.
 
 | Symptom | Likely cause | What to do |
 |---|---|---|

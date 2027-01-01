@@ -1,16 +1,16 @@
 # Decisions
 
-## Changes from the plan
+## API and scope
 
-| # | Change | Why |
+| # | Decision | Why |
 |---|---|---|
 | 1 | Reusing a `transaction_id` for a **different** payment returns 409 instead of the original decision | Otherwise an approved ID could be replayed with a larger amount and come back approved |
 | 2 | `fraud_score` is null when Firestore is down | No score was computed. A made-up number would pollute the audit trail and drift checks |
 | 3 | Payments dated over 5 minutes in the future are refused | One bad clock would push genuine activity out of the card's state |
 | 4 | Added `make demo-local` and the stand-ins in `tests/fakes` | Tests and the demo can run without Docker. CI also runs against Google's emulators |
-| 5 | `infra/`, `sql/` and `src/monitoring/` do not exist yet | They belong to Phases 6-7, and their content depends on which cloud services are chosen |
+| 5 | No warehouse, Terraform or drift checks | They depend on which cloud services are used, and nothing is deployed yet |
 
-## Choices the plan left open
+## Design
 
 **Card state is one opaque value per card.** Firestore indexes every field of a map, so 1,455
 separate minute buckets would make each write slow and costly.

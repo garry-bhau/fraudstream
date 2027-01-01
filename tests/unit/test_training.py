@@ -1,4 +1,5 @@
 import json
+import shutil
 
 import numpy as np
 import pandas as pd
@@ -70,7 +71,7 @@ def test_test_period_cannot_influence_the_model(trained, tmp_path):
     history = tmp_path / "history"
     history.mkdir()
     labels.to_parquet(history / "labels.parquet")
-    (history / "scenarios.parquet").symlink_to(root / "history" / "scenarios.parquet")
+    shutil.copy(root / "history" / "scenarios.parquet", history)
     train.run(history, root / "features", tmp_path / "model", tmp_path / "report.md")
     old, new = (json.loads((p / "model" / "metadata.json").read_text()) for p in (root, tmp_path))
     assert old["model_version"] == new["model_version"]
