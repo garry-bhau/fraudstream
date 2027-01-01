@@ -7,8 +7,8 @@ up to date.
 > **Personal project.** The client is simulated and all data is synthetic. No real cards,
 > customers or payments are involved.
 
-**Status:** Phases 1-5 of [the plan](PLAN.md) are done and run on one computer. Nothing is
-deployed to Google Cloud yet. The warehouse, Terraform and drift checks belong to Phases 6-8.
+**Status:** complete as a local system, which runs on one computer. It is written for Google
+Cloud's services but nothing is deployed there, so there are no cloud latency or cost figures.
 
 ## Run it
 
@@ -44,7 +44,7 @@ flowchart LR
   A -->|scored event| P[Pub/Sub]
   P --> D[Beam pipeline]
   D -->|update card state| F
-  D -->|clean events| W[(Local files<br/>BigQuery in Phase 7)]
+  D -->|clean events| W[(Local files<br/>BigQuery in a cloud deployment)]
   D -->|bad events| Q[Dead-letter topic]
   H[90-day history] --> T[Backfill and training]
   T -->|model packaged in image| A
@@ -80,20 +80,15 @@ Tests prove that:
 
 ## Results
 
-| Metric | Target | Actual |
-|---|---|---|
-| API latency p95 | under 150 ms | TBD (cloud) |
-| Sustained load | 200 payments/s for 15 min | TBD (cloud) |
-| Payment to updated card state, p95 | under 10 s | TBD (cloud) |
-| Duplicate rows in analytics tables | 0 | TBD (cloud) |
-| PR-AUC | Beats the baseline | 0.619 against 0.465 for logistic regression |
-| Recall at 1% false-positive rate | Report | 75.6% |
-| Core code test coverage | at least 80% | 98% |
-| Cost per million payments | Report | TBD (cloud) |
+| Metric | Result |
+|---|---|
+| PR-AUC | 0.619, against 0.465 for logistic regression |
+| Recall at 1% false-positive rate | 75.6% |
+| Core code test coverage | 98% |
 
 The model scores are on **synthetic data** and reflect planted fraud patterns. They say nothing
 about real fraud. A local demo run is in [docs/results/demo_report.md](docs/results/demo_report.md);
-its timings describe one computer, not the cloud targets above. That run used the in-repo
+its timings describe one computer. That run used the in-repo
 stand-ins for Firestore and Pub/Sub. CI repeats it with Google's emulators.
 
 ## Known limitations
@@ -115,5 +110,7 @@ src/api/         FastAPI service
 src/pipeline/    Beam streaming job
 src/training/    backfill, training, evaluation
 tests/           unit and integration tests, and the gRPC stand-ins
-docs/            decisions, runbook, results, Google Cloud free-tier check
+docs/            decisions, runbook, results
 ```
+
+Built with AI assistance (Claude).

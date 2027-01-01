@@ -2,13 +2,29 @@
 
 from __future__ import annotations
 
+import random
+import time
 from typing import Any
 
+from google.api_core.exceptions import Aborted, AlreadyExists, FailedPrecondition, NotFound
 from google.cloud import firestore
 
 from core.features import ApplyResult, CardState, FeatureInput
 from core.names import CARDS
 from core.schemas import from_ms
+
+# What Firestore answers when another worker changed the card first.
+CONFLICTS = (Aborted, AlreadyExists, FailedPrecondition, NotFound)
+MAX_ATTEMPTS = 10
+FIRST_PAUSE_S = 0.05
+LONGEST_PAUSE_S = 0.8
+
+
+class CardBusy(Exception):
+    """Other workers kept changing the card. Nothing was written, so trying again is safe.
+
+    Not a ValueError: the pipeline takes that to mean the stored document is corrupt.
+    """
 
 
 def card_document(state: CardState) -> dict[str, Any]:
@@ -24,20 +40,30 @@ class CardStateWriter:
         self._client = client
 
     def apply(self, card_id: str, x: FeatureInput) -> ApplyResult:
-        """Add a payment to its card in one transaction. Safe to call again after a failure."""
-        ref = self._client.collection(CARDS).document(card_id)
+        """Add a payment to its card in one atomic write. Safe to call again after a failure.
 
-        @firestore.transactional
-        def update(transaction: Any) -> ApplyResult:
-            snapshot = ref.get(transaction=transaction)
+        The write succeeds only if the card is unchanged since it was read. A transaction would
+        lock the card instead, and workers holding the same lock block each other.
+        """
+        ref = self._client.collection(CARDS).document(card_id)
+        for attempt in range(MAX_ATTEMPTS):
+            snapshot = ref.get()
             state = CardState.from_bytes(snapshot.get("state")) if snapshot.exists else CardState()
             result = state.apply(x)
-            if result is ApplyResult.APPLIED:
-                transaction.set(ref, card_document(state))
-            return result
-
-        result: ApplyResult = update(self._client.transaction(max_attempts=10))
-        return result
+            if result is not ApplyResult.APPLIED:
+                return result
+            try:
+                if snapshot.exists:
+                    unchanged = self._client.write_option(last_update_time=snapshot.update_time)
+                    ref.update(card_document(state), option=unchanged)
+                else:
+                    ref.create(card_document(state))
+                return result
+            except CONFLICTS as error:
+                conflict = error
+            # A random pause, so that workers which collided don't collide again.
+            time.sleep(random.uniform(0, min(FIRST_PAUSE_S * 2**attempt, LONGEST_PAUSE_S)))
+        raise CardBusy(f"{card_id}: gave up after {MAX_ATTEMPTS} attempts") from conflict
 
     def load(self, card_id: str) -> CardState:
         snapshot = self._client.collection(CARDS).document(card_id).get()

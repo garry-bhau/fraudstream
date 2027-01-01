@@ -1,12 +1,13 @@
 # Runbook
 
-Local system only. Cloud steps will be added in Phase 6.
+For the local system.
 
 | Symptom | Likely cause | What to do |
 |---|---|---|
 | `/ready` returns 503 | The reply names the dependency that is down | Check that container's log |
 | Every decision is `review` with `card_state_unavailable` | Firestore is unreachable or slower than `STORE_TIMEOUT_S` | Restore Firestore. No restart is needed |
 | One card is always sent to review | Its state document is corrupt; the pipeline logs `unreadable state` | Delete `cards/<card_id>`. State rebuilds from the next payment |
+| Pipeline logs `CardBusy` | Many payments for one card at the same moment | Nothing; Beam tries again and each payment is counted once |
 | API returns 503 on `/v1/score` | Pub/Sub publishing failed | Clients retry with the same ID. Check the topic exists |
 | API won't start: "different features" | The model was trained by other code | `make train`, then rebuild |
 | Dead letters are growing | A producer is sending bad events | Read `reasons`; decode `payload_base64` |
